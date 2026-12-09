@@ -1,0 +1,240 @@
+// Gerenciador de Investimentos (Bazin & BESST): schema do banco local (SQLite). Compatível com Postgres trocando o provider.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// Emissor listado na B3 (ex.: TAEE = Taesa).
+model Company {
+  code          String   @id // código de emissor B3 (4 letras)
+  codeCvm       String?
+  name          String
+  tradingName   String
+  cnpj          String?
+  b3Sector      String? // classificação setorial B3 "Setor / Subsetor / Segmento"
+  sector        String? // setor do app, derivado da B3
+  sectorManual  String? // correção manual (prevalece sobre `sector`)
+  source        String
+  fetchedAt     DateTime
+  /// Quando os proventos deste emissor foram consultados com sucesso (null = nunca).
+  dividendsFetchedAt DateTime?
+  dividendsSource    String?
+  /// Quantidade de ações (cadastro B3).
+  sharesOn      Float?
+  sharesPn      Float?
+  /// Demonstração no formato de instituição financeira (banco/seguradora).
+  financialFormat Boolean @default(false)
+  assets        Asset[]
+  financials    FinancialPeriod[]
+}
+
+/// Papel negociado (ticker) no lote padrão do mercado à vista.
+model Asset {
+  ticker         String    @id
+  companyCode    String
+  company        Company?  @relation(fields: [companyCode], references: [code])
+  isin           String?
+  especi         String // especificação COTAHIST: ON, PN, PNB, UNT...
+  shortName      String
+  active         Boolean   @default(true)
+  lastQuoteDate  DateTime?
+  quotes         Quote[]
+  dividends      Dividend[]
+  splits         Split[]
+
+  @@index([companyCode])
+}
+
+model Quote {
+  ticker    String
+  asset     Asset    @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+  date      DateTime // pregão (00:00 UTC da data em São Paulo)
+  open      Float
+  high      Float
+  low       Float
+  close     Float
+  volume    Float // volume financeiro do dia (R$)
+  trades    Int
+  source    String
+  fetchedAt DateTime
+
+  @@id([ticker, date])
+  @@index([date])
+}
+
+/// Provento em dinheiro, valor bruto por ação SEM ajuste (o ajuste por desdobramento é feito no cálculo).
+model Dividend {
+  id                 Int       @id @default(autoincrement())
+  ticker             String
+  asset              Asset     @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+  type               String // DIVIDENDO | JCP | RENDIMENTO | OUTRO
+  comDate            DateTime // data-com (último dia com direito)
+  approvedOn         DateTime?
+  paymentDate        DateTime?
+  value              Float
+  relatedTo          String?
+  extraordinaryManual Boolean? // null = automático; true/false = decisão manual
+  source             String
+  fetchedAt          DateTime
+
+  @@unique([ticker, type, comDate, value])
+  @@index([ticker, comDate])
+}
+
+/// Desdobramento, grupamento ou bonificação. `multiplier` = ações novas por ação antiga.
+model Split {
+  id         Int      @id @default(autoincrement())
+  ticker     String
+  asset      Asset    @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+  kind       String // DESDOBRAMENTO | GRUPAMENTO | BONIFICACAO
+  comDate    DateTime
+  multiplier Float
+  source     String
+  fetchedAt  DateTime
+
+  @@unique([ticker, kind, comDate])
+}
+
+model StrategyProfile {
+  id                   Int     @id @default(autoincrement())
+  name                 String  @unique
+  active               Boolean @default(false)
+  minYield             Float // ex.: 0.06
+  sectorYields         String  @default("{}") // JSON { "Bancos": 0.07 }
+  years                Int     @default(5)
+  excludeExtraordinary Boolean @default(true)
+  extraordinaryFactor  Float   @default(1.5)
+  nearThreshold        Float   @default(0.05)
+  perennialSectors     String  @default("[]") // JSON string[]
+  scoreWeights         String  @default("{}") // JSON (fase 3)
+  snapshots            MetricSnapshot[]
+}
+
+/// Indicadores pré-calculados por ação e perfil: a interface só lê daqui.
+model MetricSnapshot {
+  ticker          String
+  profileId       Int
+  profile         StrategyProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  price           Float?
+  priceDate       DateTime?
+  avgVolume       Float?
+  dividends12m    Float?
+  dy12m           Float?
+  avgDividendN    Float?
+  dyAvgN          Float?
+  ceilingPrice    Float?
+  margin          Float?
+  signal          String? // ABAIXO | PERTO | ACIMA
+  minYieldUsed    Float
+  yearsWithData   Int     @default(0)
+  extraordinaryCount Int  @default(0)
+  // Fase 3: fundamentos, consistência e score
+  marketCap       Float?
+  pl              Float?
+  pvp             Float?
+  roe             Float?
+  payout          Float?
+  netDebtEbitda   Float?
+  netDebtEquity   Float?
+  earningsCagr5   Float?
+  financialsRef   DateTime?
+  yearsPaid10     Int?
+  cutYear         Int?
+  regularity      String?
+  score           Float?
+  scoreBreakdown  String  @default("[]") // JSON
+  warnings        String  @default("[]") // JSON string[]
+  provenance      String  @default("{}") // JSON { campo: { source, at } }
+  computedAt      DateTime
+
+  @@id([ticker, profileId])
+}
+
+model IngestRun {
+  id         Int       @id @default(autoincrement())
+  job        String
+  step       String
+  startedAt  DateTime
+  finishedAt DateTime?
+  status     String // running | ok | partial | error
+  details    String    @default("{}")
+}
+
+/// Ação escolhida para a carteira perene ou para o radar.
+model PortfolioItem {
+  ticker       String   @id
+  list         String // CARTEIRA | RADAR
+  sector       String // grupo na carteira (pode diferir do setor da B3)
+  thesis       String   @default("")
+  /// Peso dentro do setor (0–1), usado quando o setor está em modo MANUAL.
+  manualWeight Float?
+  addedAt      DateTime @default(now())
+}
+
+/// Peso-alvo de um setor na carteira perene.
+model SectorTarget {
+  sector    String @id
+  weight    Float // 0–1
+  splitMode String @default("EQUAL") // EQUAL | MANUAL
+}
+
+/// Demonstrações financeiras (CVM DFP/ITR), em R$. kind: ANNUAL (exercício) ou TTM (12 meses até periodEnd).
+model FinancialPeriod {
+  companyCode  String
+  company      Company  @relation(fields: [companyCode], references: [code], onDelete: Cascade)
+  kind         String
+  periodEnd    DateTime
+  netIncome    Float? // lucro atribuído aos controladores
+  ebit         Float?
+  da           Float? // depreciação e amortização (DFC)
+  equity       Float? // PL atribuído aos controladores (saldo em periodEnd)
+  grossDebt    Float?
+  cash         Float?
+  statement    String // "consolidado" | "individual"
+  source       String
+  fetchedAt    DateTime
+
+  @@id([companyCode, kind, periodEnd])
+}
+
+/// Operação de compra/venda registrada pelo usuário.
+model Transaction {
+  id        Int      @id @default(autoincrement())
+  date      DateTime // data do pregão
+  ticker    String
+  side      String   @default("COMPRA") // COMPRA | VENDA
+  quantity  Float
+  price     Float
+  fees      Float    @default(0)
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([ticker, date])
+}
+
+/// Configurações simples (chave/valor JSON), ex.: alíquotas de IR.
+model Setting {
+  key   String @id
+  value String
+}
+
+/// Alerta gerado na ingestão (ex.: ação cruzou o preço-teto para baixo).
+model Alert {
+  id        Int      @id @default(autoincrement())
+  ticker    String
+  kind      String // CRUZOU_TETO
+  date      DateTime // pregão
+  price     Float
+  ceiling   Float
+  profile   String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([ticker, kind, date, profile])
+}
