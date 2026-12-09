@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
@@ -42,9 +42,16 @@ export function NavTabsList({ path }: { path: string }) {
             )}
           >
             <span className="rounded-md px-1 py-1 hover:bg-muted">{it.label}</span>
+            <PendingUnderline />
           </Link>
         );
       })}
     </nav>
   );
+}
+
+/** Sublinhado pulsando na aba clicada enquanto a página nova carrega (some se a rota já estava pré-carregada). */
+function PendingUnderline() {
+  const { pending } = useLinkStatus();
+  return <span aria-hidden className={cn("absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-link transition-opacity", pending ? "animate-pulse opacity-100" : "opacity-0")} />;
 }

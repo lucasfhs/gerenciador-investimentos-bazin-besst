@@ -8,6 +8,7 @@ import { ActiveProfileName, DataStatusBar } from "@/components/data-status";
 import { AlertsButton, AlertsButtonFallback } from "@/components/alerts-badge";
 import { NavTabs, NavTabsList } from "@/components/nav";
 import { DemoBanner } from "@/components/demo-banner";
+import { NavigationProgress } from "@/components/navigation-progress";
 import { THEME_SCRIPT, ThemeToggle } from "@/components/theme-toggle";
 import "./globals.css";
 
@@ -26,6 +27,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         <TooltipProvider>
           <Suspense fallback={null}>
             <DemoBanner />
