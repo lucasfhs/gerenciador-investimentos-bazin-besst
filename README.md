@@ -6,7 +6,6 @@ App web pessoal para investir em ações perenes da B3 com foco em dividendos (f
 
 ## Demonstração
 
-Capturas reais do app rodando localmente, montadas a 25 fps. Como foram feitas: [preview/README.md](preview/README.md).
 
 <p align="center">
   <img src="./preview/gerenciador-demo.gif" alt="Visão geral do Gerenciador de Investimentos: carteira, oportunidades, ação, investimentos, aporte, simulador, calendário e configurações" width="960">
