@@ -10,8 +10,8 @@ transições são elementos editoriais.
 
 | Arquivo | Conteúdo | Duração | Tamanho |
 | --- | --- | --- | --- |
-| [gerenciador-demo.gif](./gerenciador-demo.gif) | Visão geral das nove etapas | 60 s | 5,99 MiB |
-| [gerenciador-analise.gif](./gerenciador-analise.gif) | Oportunidades e página da ação | 28 s | 1,16 MiB |
+| [gerenciador-demo.gif](./gerenciador-demo.gif) | Visão geral das nove etapas | 60 s | 6,00 MiB |
+| [gerenciador-analise.gif](./gerenciador-analise.gif) | Oportunidades e página da ação | 28 s | 1,24 MiB |
 | [gerenciador-carteira.gif](./gerenciador-carteira.gif) | Carteira perene, registro de compra e aporte do mês | 34 s | 1,89 MiB |
 | [gerenciador-planejamento.gif](./gerenciador-planejamento.gif) | Simulador, calendário de proventos e configurações | 29 s | 1,66 MiB |
 

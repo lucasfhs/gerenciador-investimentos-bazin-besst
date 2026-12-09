@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
 CAPTURE = HERE / ".capture"
@@ -141,7 +141,13 @@ def shared_palette(scenes, series):
     for i, scene in enumerate(scenes):
         frame = compose(scene, series, 0)
         samples.paste(frame.resize((320, 250)), ((i % 4)*320, (i//4)*250))
-    base_palette = samples.quantize(colors=231, method=Image.Quantize.MEDIANCUT)
+    # As cores da moldura editorial (verde de destaque, barras, textos) ocupam traços finos que
+    # somem na amostra reduzida; sem entradas próprias, o verde vira um menta desbotado.
+    fixed = [GREEN, WHITE, MUTED, "#657e70", "#234234", "#143a2a", "#26513b",
+             "#fb7771", "#f2c765", "#62d79b"]
+    fixed_rgb = [channel for color in fixed for channel in ImageColor.getrgb(color)]
+    base_colors = 255 - 24 - len(fixed)
+    base_palette = samples.quantize(colors=base_colors, method=Image.Quantize.MEDIANCUT)
     # Áreas grandes escuras/verdes não podem expulsar detalhes pequenos de alta crominância
     # (azul do perfil, laranja e vermelho dos sinais): reserva entradas para esses acentos.
     accents = []
@@ -154,7 +160,8 @@ def shared_palette(scenes, series):
         accent_sample.putdata(accents)
     accent_palette = accent_sample.quantize(colors=24)
     palette = Image.new("P", (1, 1))
-    palette.putpalette(base_palette.getpalette()[:231*3] + accent_palette.getpalette()[:24*3] + [0, 0, 0])
+    palette.putpalette(base_palette.getpalette()[:base_colors*3] + accent_palette.getpalette()[:24*3]
+                       + fixed_rgb + [0, 0, 0])
     return palette
 
 
