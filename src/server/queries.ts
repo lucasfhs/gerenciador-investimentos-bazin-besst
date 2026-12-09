@@ -6,6 +6,7 @@ import { INCOME_TYPES, type DividendType } from "@/domain/types";
 import { parseJson, type Provenance } from "./metrics";
 import { parseWeights, type ScoreComponent } from "@/domain/score";
 import { getCurrentWeights } from "./investments";
+import { activeProfileRow, getUserData, snapshotsFor, type ProfileRow } from "./user-data";
 
 export interface DataStatus {
   lastQuoteDate: string | null;
@@ -83,7 +84,7 @@ export interface ProfileSummary {
 }
 
 export async function getActiveProfile(): Promise<ProfileSummary | null> {
-  const p = (await prisma.strategyProfile.findFirst({ where: { active: true } })) ?? (await prisma.strategyProfile.findFirst());
+  const p = activeProfileRow(await getUserData());
   if (!p) return null;
   return {
     id: p.id,
@@ -97,15 +98,21 @@ export async function getActiveProfile(): Promise<ProfileSummary | null> {
   };
 }
 
+/** Linha completa do perfil (com os parâmetros do cálculo) a partir do resumo. */
+export async function profileRowFor(profile: ProfileSummary): Promise<ProfileRow> {
+  const row = (await getUserData()).profiles.find((p) => p.id === profile.id);
+  if (!row) throw new Error(`Perfil ${profile.id} não encontrado`);
+  return row;
+}
+
 export async function getOpportunities(profile: ProfileSummary): Promise<OpportunityRow[]> {
-  const snaps = await prisma.metricSnapshot.findMany({ where: { profileId: profile.id } });
+  const [snaps, user] = await Promise.all([profileRowFor(profile).then((row) => snapshotsFor(row)), getUserData()]);
   const assets = await prisma.asset.findMany({
     where: { ticker: { in: snaps.map((s) => s.ticker) } },
     select: { ticker: true, shortName: true, company: { select: { name: true, sector: true, sectorManual: true, b3Sector: true, financialFormat: true } } },
   });
   const byTicker = new Map(assets.map((a) => [a.ticker, a]));
-  const items = await prisma.portfolioItem.findMany({ select: { ticker: true, list: true } });
-  const listOf = new Map(items.map((i) => [i.ticker, i.list as "CARTEIRA" | "RADAR"]));
+  const listOf = new Map(user.items.map((i) => [i.ticker, i.list]));
   const perennial = new Set(profile.perennialSectors);
   return snaps
     .map((s) => {
@@ -154,7 +161,7 @@ export async function getOpportunities(profile: ProfileSummary): Promise<Opportu
 // ---------- Fase 2 ----------
 
 export async function getProfiles() {
-  const ps = await prisma.strategyProfile.findMany({ orderBy: { id: "asc" } });
+  const ps = [...(await getUserData()).profiles].sort((a, b) => a.id - b.id);
   return ps.map((p) => ({
     id: p.id,
     name: p.name,
@@ -173,11 +180,7 @@ export type ProfileFull = Awaited<ReturnType<typeof getProfiles>>[number];
 
 /** Todos os setores conhecidos: da B3, correções manuais, alvos e carteira. */
 export async function getKnownSectors(): Promise<string[]> {
-  const [companies, targets, items] = await Promise.all([
-    prisma.company.findMany({ select: { sector: true, sectorManual: true } }),
-    prisma.sectorTarget.findMany({ select: { sector: true } }),
-    prisma.portfolioItem.findMany({ select: { sector: true } }),
-  ]);
+  const [companies, { targets, items }] = await Promise.all([prisma.company.findMany({ select: { sector: true, sectorManual: true } }), getUserData()]);
   const set = new Set<string>();
   for (const c of companies) {
     if (c.sector) set.add(c.sector);
@@ -212,25 +215,22 @@ export interface PortfolioRow {
 }
 
 export async function getPortfolio(profile: ProfileSummary) {
-  const [items, targets, opportunities, current] = await Promise.all([
-    prisma.portfolioItem.findMany({ orderBy: [{ sector: "asc" }, { ticker: "asc" }] }),
-    prisma.sectorTarget.findMany({ orderBy: { weight: "desc" } }),
-    getOpportunities(profile),
-    getCurrentWeights(profile),
-  ]);
+  const [user, opportunities, current] = await Promise.all([getUserData(), getOpportunities(profile), getCurrentWeights(profile)]);
+  const items = [...user.items].sort((a, b) => a.sector.localeCompare(b.sector) || a.ticker.localeCompare(b.ticker));
+  const targets = [...user.targets].sort((a, b) => b.weight - a.weight);
   const snapBy = new Map(opportunities.map((o) => [o.ticker, o]));
   const assets = await prisma.asset.findMany({ where: { ticker: { in: items.map((i) => i.ticker) } }, select: { ticker: true, active: true } });
   const activeBy = new Map(assets.map((a) => [a.ticker, a.active]));
   const carteira = items.filter((i) => i.list === "CARTEIRA");
   const tw = targetWeights(
-    targets.map((t) => ({ sector: t.sector, weight: t.weight, splitMode: t.splitMode as "EQUAL" | "MANUAL" })),
+    targets,
     carteira.map((i) => ({ ticker: i.ticker, sector: i.sector, manualWeight: i.manualWeight })),
   );
   const rows: PortfolioRow[] = items.map((i) => {
     const snap = snapBy.get(i.ticker) ?? null;
     return {
       ticker: i.ticker,
-      list: i.list as "CARTEIRA" | "RADAR",
+      list: i.list,
       sector: i.sector,
       thesis: i.thesis,
       manualWeight: i.manualWeight,
@@ -247,7 +247,7 @@ export async function getPortfolio(profile: ProfileSummary) {
   if (missing.length) warnings.push(`Sem negociação recente (ticker pode ter mudado ou deixado de existir): ${missing.join(", ")}`);
   return {
     rows,
-    targets: targets.map((t) => ({ sector: t.sector, weight: t.weight, splitMode: t.splitMode as "EQUAL" | "MANUAL" })),
+    targets,
     warnings,
   };
 }
@@ -256,21 +256,21 @@ export async function getTickerDetail(rawTicker: string, profile: ProfileSummary
   const t = rawTicker.toUpperCase();
   const asset = await prisma.asset.findUnique({ where: { ticker: t }, include: { company: true } });
   if (!asset) return null;
-  const [snap, dividends, splits, item, profileRow, financials] = await Promise.all([
+  const [snap, dividends, splits, user, financials] = await Promise.all([
     getOpportunities(profile).then((rows) => rows.find((r) => r.ticker === t) ?? null),
     prisma.dividend.findMany({ where: { ticker: t }, orderBy: [{ comDate: "desc" }, { type: "asc" }] }),
     prisma.split.findMany({ where: { ticker: t }, orderBy: { comDate: "desc" } }),
-    prisma.portfolioItem.findUnique({ where: { ticker: t } }),
-    prisma.strategyProfile.findUniqueOrThrow({ where: { id: profile.id } }),
+    getUserData(),
     prisma.financialPeriod.findMany({ where: { companyCode: asset.companyCode }, orderBy: { periodEnd: "asc" } }),
   ]);
+  const item = user.items.find((i) => i.ticker === t) ?? null;
   // Mesma base do cálculo dos indicadores: restituição de capital fica fora.
   const adj = adjustDividends(
     dividends
       .filter((d) => INCOME_TYPES.has(d.type as DividendType))
       .map((d) => ({ type: d.type as DividendType, comDate: d.comDate, value: d.value, extraordinaryManual: d.extraordinaryManual })),
     splits.map((s) => ({ comDate: s.comDate, multiplier: s.multiplier })),
-    { factor: profileRow.extraordinaryFactor },
+    { factor: profile.extraordinaryFactor },
   );
   // adjustDividends reordena por data; reassocia pelo conteúdo.
   const key = (x: { type: string; comDate: Date; value: number }) => `${x.type}|${x.comDate.getTime()}|${x.value}`;
@@ -281,7 +281,7 @@ export async function getTickerDetail(rawTicker: string, profile: ProfileSummary
     especi: asset.especi,
     active: asset.active,
     snapshot: snap,
-    item: item ? { list: item.list as "CARTEIRA" | "RADAR", thesis: item.thesis, sector: item.sector } : null,
+    item: item ? { list: item.list, thesis: item.thesis, sector: item.sector } : null,
     splits: splits.map((s) => ({ kind: s.kind, comDate: s.comDate.toISOString(), multiplier: s.multiplier, source: s.source })),
     financials: financials.map((f) => ({
       kind: f.kind as "ANNUAL" | "TTM",

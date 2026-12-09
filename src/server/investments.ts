@@ -4,16 +4,16 @@ import { adjustDividends, dividends12m } from "@/domain/dividends";
 import { computePosition, monthlyIncome, receivedDividends, yieldOnCost, type MonthIncome, type ReceivedDividend, type TaxRates, type Trade } from "@/domain/positions";
 import { INCOME_TYPES, type DividendType, type SplitEvent } from "@/domain/types";
 import { todaySP } from "@/domain/dates";
-import { parseJson } from "./metrics";
 import type { ProfileSummary } from "./queries";
+import { getUserData, snapshotsFor } from "./user-data";
 
 export const DEFAULT_TAX: TaxRates = { DIVIDENDO: 0, JCP: 0, RENDIMENTO: 0, OUTRO: 0 };
 
 /** Alíquotas definidas pelo usuário em Configurações. Sem configuração = 0% (renda bruta) e a tela avisa. */
 export async function getTaxRates(): Promise<{ rates: TaxRates; configured: boolean }> {
-  const s = await prisma.setting.findUnique({ where: { key: "taxRates" } });
-  if (!s) return { rates: DEFAULT_TAX, configured: false };
-  return { rates: { ...DEFAULT_TAX, ...parseJson<TaxRates>(s.value, {}) }, configured: true };
+  const { taxRates } = await getUserData();
+  if (!taxRates) return { rates: DEFAULT_TAX, configured: false };
+  return { rates: { ...DEFAULT_TAX, ...taxRates }, configured: true };
 }
 
 export interface TransactionRow {
@@ -76,19 +76,23 @@ export interface Investments {
 
 export async function getInvestments(profile: ProfileSummary): Promise<Investments> {
   const today = todaySP();
-  const [txs, { rates, configured }] = await Promise.all([prisma.transaction.findMany({ orderBy: [{ date: "desc" }, { id: "desc" }] }), getTaxRates()]);
+  const [user, { rates, configured }] = await Promise.all([getUserData(), getTaxRates()]);
+  const txs = [...user.transactions]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+    .map((t) => ({ ...t, date: new Date(t.date) }));
+  const items = user.items;
+  const profileRow = user.profiles.find((p) => p.id === profile.id);
   const tickers = [...new Set(txs.map((t) => t.ticker))];
-  const [dividends, splits, snaps, assets, items] = await Promise.all([
+  const [dividends, splits, snaps, assets] = await Promise.all([
     prisma.dividend.findMany({ where: { ticker: { in: tickers } } }),
     prisma.split.findMany({ where: { ticker: { in: tickers } } }),
-    prisma.metricSnapshot.findMany({ where: { ticker: { in: tickers }, profileId: profile.id } }),
+    profileRow ? snapshotsFor(profileRow, tickers) : Promise.resolve([]),
     prisma.asset.findMany({ where: { ticker: { in: tickers } }, include: { company: true } }),
-    prisma.portfolioItem.findMany({ select: { ticker: true, list: true } }),
   ]);
   const snapBy = new Map(snaps.map((s) => [s.ticker, s]));
   const assetBy = new Map(assets.map((a) => [a.ticker, a]));
-  const listBy = new Map(items.map((i) => [i.ticker, i.list as "CARTEIRA" | "RADAR"]));
-  const trades: Trade[] = txs.map((t) => ({ date: t.date, ticker: t.ticker, side: t.side as Trade["side"], quantity: t.quantity, price: t.price, fees: t.fees }));
+  const listBy = new Map(items.map((i) => [i.ticker, i.list]));
+  const trades: Trade[] = txs.map((t) => ({ date: t.date, ticker: t.ticker, side: t.side, quantity: t.quantity, price: t.price, fees: t.fees }));
   const warnings: string[] = [];
 
   const positions: PositionRow[] = [];
@@ -162,7 +166,7 @@ export async function getInvestments(profile: ProfileSummary): Promise<Investmen
   const paidAll = allReceived.filter((r) => r.payDate.getTime() <= today.getTime());
 
   return {
-    transactions: txs.map((t) => ({ id: t.id, date: t.date.toISOString(), ticker: t.ticker, side: t.side as "COMPRA" | "VENDA", quantity: t.quantity, price: t.price, fees: t.fees, note: t.note })),
+    transactions: txs.map((t) => ({ id: t.id, date: t.date.toISOString(), ticker: t.ticker, side: t.side, quantity: t.quantity, price: t.price, fees: t.fees, note: t.note })),
     positions: positions.sort((a, b) => (b.marketValue ?? 0) - (a.marketValue ?? 0) || a.ticker.localeCompare(b.ticker)),
     months,
     received: allReceived.sort((a, b) => b.payDate.getTime() - a.payDate.getTime()),
@@ -185,8 +189,7 @@ export async function getInvestments(profile: ProfileSummary): Promise<Investmen
 
 /** Peso atual por ticker (para a tela Carteira). null quando não há posições registradas. */
 export async function getCurrentWeights(profile: ProfileSummary): Promise<{ byTicker: Map<string, number>; hasPositions: boolean }> {
-  const count = await prisma.transaction.count();
-  if (count === 0) return { byTicker: new Map(), hasPositions: false };
+  if ((await getUserData()).transactions.length === 0) return { byTicker: new Map(), hasPositions: false };
   const inv = await getInvestments(profile);
   const byTicker = new Map<string, number>();
   for (const p of inv.positions) if (p.weight !== null) byTicker.set(p.ticker, p.weight);

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Bell } from "lucide-react";
-import { prisma } from "@/lib/db";
+import { getAlerts } from "@/server/user-data";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Sino com o número de alertas não lidos. */
 export async function AlertsButton() {
   await connection();
-  const n = await prisma.alert.count({ where: { read: false } });
+  const n = (await getAlerts({ unreadOnly: true })).length;
   return (
     <Link href="/alertas" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "relative")} aria-label={n ? `${n} alerta(s) não lido(s)` : "Alertas"}>
       <Bell />

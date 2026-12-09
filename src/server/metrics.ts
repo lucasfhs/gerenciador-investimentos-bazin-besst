@@ -3,6 +3,7 @@
  * Roda ao fim de cada ingestão (e, na fase 2, ao mudar um perfil). A interface só lê os snapshots.
  */
 import { prisma } from "@/lib/db";
+import type { MetricSnapshot } from "@/generated/prisma/client";
 import { ceilingPrice, dividendYield, marginToCeiling, resolveMinYield, signalFor } from "@/domain/bazin";
 import { adjustDividends, averageAnnualDividend, averageDividendYield, dividends12m } from "@/domain/dividends";
 import { adjustPerShare } from "@/domain/splits";
@@ -75,11 +76,21 @@ export interface RecomputeOptions {
   alerts?: boolean;
 }
 
-export async function recomputeSnapshots(opts: RecomputeOptions = {}): Promise<{ assets: number; profiles: number; alerts: number }> {
-  const lastDate = await refreshActiveFlags();
-  const profiles = await prisma.strategyProfile.findMany();
-  if (!lastDate || profiles.length === 0) return { assets: 0, profiles: profiles.length, alerts: 0 };
+/** Parâmetros de um perfil que entram no cálculo (mesmo formato da tabela StrategyProfile). */
+export interface ProfileParams {
+  id: number;
+  minYield: number;
+  sectorYields: string;
+  years: number;
+  excludeExtraordinary: boolean;
+  extraordinaryFactor: number;
+  nearThreshold: number;
+  scoreWeights: string;
+}
 
+/** Dados de mercado usados no cálculo. Só leitura: serve também ao banco só leitura da versão demo. */
+export async function loadMarketData() {
+  const last = await prisma.quote.aggregate({ _max: { date: true } });
   const assets = await prisma.asset.findMany({ where: { active: true }, include: { company: true } });
   const tickers = assets.map((a) => a.ticker);
   const [quotes, dividends, splits, financials] = await Promise.all([
@@ -88,6 +99,15 @@ export async function recomputeSnapshots(opts: RecomputeOptions = {}): Promise<{
     prisma.split.findMany({ where: { ticker: { in: tickers } } }),
     prisma.financialPeriod.findMany({ orderBy: { periodEnd: "asc" } }),
   ]);
+  return { lastDate: last._max.date, assets, quotes, dividends, splits, financials };
+}
+export type MarketData = Awaited<ReturnType<typeof loadMarketData>>;
+
+/** Indicadores por papel e perfil, sem gravar nada. Mesmo cálculo para a ingestão e para os perfis da demo. */
+export function computeSnapshotRows(market: MarketData, profiles: ProfileParams[]) {
+  const { assets, quotes, dividends, splits, financials } = market;
+  const lastDate = market.lastDate;
+  if (!lastDate) return [];
   const quotesBy = groupBy(quotes, (q) => q.ticker);
   const divsBy = groupBy(dividends, (d) => d.ticker);
   const splitsBy = groupBy(splits, (s) => s.ticker);
@@ -153,7 +173,7 @@ export async function recomputeSnapshots(opts: RecomputeOptions = {}): Promise<{
   }
 
   // ---------- 3ª etapa: indicadores por perfil ----------
-  const rows = [];
+  const rows: MetricSnapshot[] = [];
   for (const b of base) {
     const { asset, q, last, avgVolume, sp, rawDivs } = b;
     const sector = asset.company?.sectorManual ?? asset.company?.sector ?? null;
@@ -257,6 +277,18 @@ export async function recomputeSnapshots(opts: RecomputeOptions = {}): Promise<{
       });
     }
   }
+
+  return rows;
+}
+export type SnapshotRow = MetricSnapshot;
+
+export async function recomputeSnapshots(opts: RecomputeOptions = {}): Promise<{ assets: number; profiles: number; alerts: number }> {
+  const lastDate = await refreshActiveFlags();
+  const profiles = await prisma.strategyProfile.findMany();
+  if (!lastDate || profiles.length === 0) return { assets: 0, profiles: profiles.length, alerts: 0 };
+  const market = await loadMarketData();
+  const assets = market.assets;
+  const rows = computeSnapshotRows(market, profiles);
 
   // ---------- Alertas: carteira/radar que cruzaram o teto para baixo no perfil ativo ----------
   let alerts = 0;

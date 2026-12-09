@@ -14,7 +14,8 @@
     "db:seed": "prisma db seed",
     "setup": "prisma migrate deploy && prisma generate && prisma db seed",
     "postinstall": "prisma generate",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "demo:db": "tsx scripts/build-demo-db.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

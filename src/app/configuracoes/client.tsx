@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ActionMessage } from "@/components/action-message";
 import { useAction } from "@/components/use-action";
 import { activateProfile, deleteProfile, duplicateProfile, saveProfile, setSectorManual } from "@/app/actions";
+import { DEMO_MODE, DEMO_UNAVAILABLE } from "@/lib/demo";
 import type { ProfileFull } from "@/server/queries";
 import { DEFAULT_WEIGHTS, SCORE_LABELS, type ScoreKey, type ScoreWeights } from "@/domain/score";
 import { SettingsCard } from "./section";
@@ -309,8 +310,17 @@ function SectorRow({ c }: { c: CompanyRow }) {
       <TableCell>{c.sector ?? "—"}</TableCell>
       <TableCell className="pr-6">
         <span className="flex items-center gap-2">
-          <Input list="sectors-list" value={value} onChange={(e) => setValue(e.target.value)} placeholder="(usar o da B3)" className="h-8 w-48" aria-label={`Setor manual de ${c.name}`} />
-          <Button size="sm" variant="outline" disabled={pending || value === (c.sectorManual ?? "")} onClick={() => run(() => setSectorManual(c.code, value || null), "Salvo")}>
+          <Input
+            list="sectors-list"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="(usar o da B3)"
+            className="h-8 w-48"
+            aria-label={`Setor manual de ${c.name}`}
+            disabled={DEMO_MODE}
+            title={DEMO_MODE ? DEMO_UNAVAILABLE : undefined}
+          />
+          <Button size="sm" variant="outline" disabled={DEMO_MODE || pending || value === (c.sectorManual ?? "")} onClick={() => run(() => setSectorManual(c.code, value || null), "Salvo")}>
             Salvar
           </Button>
           <ActionMessage msg={msg} />
@@ -332,7 +342,11 @@ export function SectorCorrections({ companies, knownSectors }: { companies: Comp
   return (
     <SettingsCard
       title="Correção de setor"
-      description="O setor vem da classificação da B3. Uma correção manual prevalece e não é sobrescrita pela ingestão. Deixe vazio para voltar ao da B3."
+      description={
+        DEMO_MODE
+          ? "O setor vem da classificação da B3. Na versão demo as correções ficam só para consulta: elas mudam os dados de mercado de todos os visitantes."
+          : "O setor vem da classificação da B3. Uma correção manual prevalece e não é sobrescrita pela ingestão. Deixe vazio para voltar ao da B3."
+      }
       bodyClassName="px-0 pb-0"
     >
       <div className="flex flex-wrap items-center gap-4 px-6 pb-4">

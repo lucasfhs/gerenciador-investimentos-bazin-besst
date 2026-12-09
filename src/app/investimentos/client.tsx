@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { DEMO_EXAMPLE_NOTE } from "@/lib/demo";
 import { ActionMessage } from "@/components/action-message";
 import { useAction } from "@/components/use-action";
 import { addTransaction, deleteTransaction, importTransactions } from "@/app/actions";
@@ -259,7 +261,7 @@ export function TransactionsTable({ rows }: { rows: TransactionRow[] }) {
                 <TableCell className="text-right tabular-nums">{fmtBRL(t.fees)}</TableCell>
                 <TableCell className="text-right tabular-nums">{fmtBRL(t.quantity * t.price + (t.side === "COMPRA" ? t.fees : -t.fees))}</TableCell>
                 <TableCell className="max-w-40 truncate text-muted-foreground" title={t.note}>
-                  {t.note}
+                  {t.note === DEMO_EXAMPLE_NOTE ? <Badge variant="outline">exemplo</Badge> : t.note}
                 </TableCell>
                 <TableCell className="pr-5 text-right">
                   {confirm === t.id ? (

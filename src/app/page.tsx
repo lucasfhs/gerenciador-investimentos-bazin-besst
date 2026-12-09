@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { todaySP } from "@/domain/dates";
 import { getActiveProfile, getOpportunities } from "@/server/queries";
 import { getInvestments } from "@/server/investments";
+import { getAlerts } from "@/server/user-data";
 import { DASH, fmtBRL, fmtDate, fmtPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LoadingBody, PageBody, PageHeader, Panel, Stat } from "@/components/panel";
@@ -33,7 +34,7 @@ async function Dashboard() {
   const [rows, inv, alerts] = await Promise.all([
     getOpportunities(profile),
     getInvestments(profile),
-    prisma.alert.findMany({ where: { read: false }, orderBy: { date: "desc" }, take: 4 }),
+    getAlerts({ unreadOnly: true, take: 4 }),
   ]);
   if (rows.length === 0) return <p>Sem dados ainda. Rode <code>npm run ingest -- full</code>.</p>;
   const watched = rows.filter((r) => r.list !== null);

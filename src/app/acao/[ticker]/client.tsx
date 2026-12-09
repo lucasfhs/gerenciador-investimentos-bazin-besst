@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { setExtraordinary, updateItem } from "@/app/actions";
+import { DEMO_MODE, DEMO_UNAVAILABLE } from "@/lib/demo";
 import { useAction } from "@/components/use-action";
 import { ActionMessage } from "@/components/action-message";
 import { fmtBRL, fmtDate, fmtDateTime } from "@/lib/format";
@@ -117,7 +118,7 @@ export function DividendsTable({ dividends }: { dividends: Div[] }) {
                     <span className="text-muted-foreground">—</span>
                   ) : (
                     <Select
-                      disabled={pending}
+                      disabled={pending || DEMO_MODE}
                       value={d.extraordinaryManual === null ? "auto" : d.extraordinaryManual ? "sim" : "nao"}
                       onValueChange={(val) => {
                         const v = val === "auto" ? null : val === "sim";
@@ -129,7 +130,7 @@ export function DividendsTable({ dividends }: { dividends: Div[] }) {
                         { value: "nao", label: "Não (normal)" },
                       ]}
                     >
-                      <SelectTrigger size="sm" className="w-48" aria-label={`Extraordinário: provento de ${fmtDate(d.comDate)}`}>
+                      <SelectTrigger size="sm" className="w-48" aria-label={`Extraordinário: provento de ${fmtDate(d.comDate)}`} title={DEMO_MODE ? DEMO_UNAVAILABLE : undefined}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

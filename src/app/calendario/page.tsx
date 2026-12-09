@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/db";
+import { getUserData } from "@/server/user-data";
 import { todaySP } from "@/domain/dates";
 import { quantityAt } from "@/domain/positions";
 import { cumulativeMultiplier } from "@/domain/splits";
@@ -14,19 +15,21 @@ async function Content() {
   const today = todaySP();
   const from = new Date(today.getTime() - 30 * 86_400_000);
   const to = new Date(today.getTime() + 365 * 86_400_000);
-  const items = await prisma.portfolioItem.findMany();
+  const user = await getUserData();
+  const items = user.items;
   const tickers = items.map((i) => i.ticker);
-  const [divs, txs, splits, assets] = await Promise.all([
+  const watched = new Set(tickers);
+  const txs = user.transactions.filter((t) => watched.has(t.ticker)).map((t) => ({ ...t, date: new Date(t.date) }));
+  const [divs, splits, assets] = await Promise.all([
     prisma.dividend.findMany({
       where: { ticker: { in: tickers }, OR: [{ comDate: { gte: from, lte: to } }, { paymentDate: { gte: from, lte: to } }] },
     }),
-    prisma.transaction.findMany({ where: { ticker: { in: tickers } } }),
     prisma.split.findMany({ where: { ticker: { in: tickers } } }),
     prisma.asset.findMany({ where: { ticker: { in: tickers } }, include: { company: true } }),
   ]);
-  const listBy = new Map(items.map((i) => [i.ticker, i.list as "CARTEIRA" | "RADAR"]));
+  const listBy = new Map(items.map((i) => [i.ticker, i.list]));
   const nameBy = new Map(assets.map((a) => [a.ticker, a.company?.name ?? a.shortName]));
-  const trades = txs.map((t) => ({ date: t.date, ticker: t.ticker, side: t.side as "COMPRA" | "VENDA", quantity: t.quantity, price: t.price, fees: t.fees }));
+  const trades = txs.map((t) => ({ date: t.date, ticker: t.ticker, side: t.side, quantity: t.quantity, price: t.price, fees: t.fees }));
   const events: CalendarEvent[] = [];
   for (const d of divs) {
     const sp = splits.filter((s) => s.ticker === d.ticker).map((s) => ({ comDate: s.comDate, multiplier: s.multiplier }));

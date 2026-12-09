@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { BellRing } from "lucide-react";
-import { prisma } from "@/lib/db";
+import { getAlerts } from "@/server/user-data";
 import { fmtBRL, fmtDate, fmtDateTime, fmtPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LoadingBody, PageBody, PageHeader } from "@/components/panel";
@@ -12,7 +12,7 @@ export const metadata = { title: "Alertas" };
 
 async function Content() {
   await connection();
-  const alerts = await prisma.alert.findMany({ orderBy: [{ date: "desc" }, { id: "desc" }], take: 200 });
+  const alerts = await getAlerts({ take: 200 });
   const unread = alerts.filter((a) => !a.read).length;
   return (
     <div className="space-y-4">

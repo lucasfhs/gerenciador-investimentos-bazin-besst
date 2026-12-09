@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getActiveProfile } from "@/server/queries";
 import { getInvestments } from "@/server/investments";
-import { prisma } from "@/lib/db";
+import { getUserData } from "@/server/user-data";
 import { DASH, fmtBRL, fmtDate, fmtPct, fmtQty } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LoadingBody, PageBody, PageHeader, Panel, Stat, Warnings } from "@/components/panel";
@@ -21,7 +21,8 @@ async function Content() {
   await connection();
   const profile = await getActiveProfile();
   if (!profile) return <p>Sem perfil de estratégia.</p>;
-  const [inv, items] = await Promise.all([getInvestments(profile), prisma.portfolioItem.findMany({ select: { ticker: true }, orderBy: { ticker: "asc" } })]);
+  const [inv, user] = await Promise.all([getInvestments(profile), getUserData()]);
+  const items = [...user.items].sort((a, b) => a.ticker.localeCompare(b.ticker));
   const open = inv.positions.filter((p) => p.quantity > 0);
   const t = inv.totals;
   const thisMonth = inv.today.slice(0, 7);

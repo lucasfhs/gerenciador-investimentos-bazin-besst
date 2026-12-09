@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ActiveProfileName, DataStatusBar } from "@/components/data-status";
 import { AlertsButton, AlertsButtonFallback } from "@/components/alerts-badge";
 import { NavTabs, NavTabsList } from "@/components/nav";
+import { DemoBanner } from "@/components/demo-banner";
 import { THEME_SCRIPT, ThemeToggle } from "@/components/theme-toggle";
 import "./globals.css";
 
@@ -26,6 +27,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <TooltipProvider>
+          <Suspense fallback={null}>
+            <DemoBanner />
+          </Suspense>
           <header className="sticky top-0 z-40 border-b bg-card/80 backdrop-blur-md supports-backdrop-filter:bg-card/70">
             <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 sm:px-6">
               <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">

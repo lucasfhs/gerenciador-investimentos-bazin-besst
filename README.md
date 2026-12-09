@@ -45,6 +45,27 @@ npm run dev                 # http://localhost:3000
 
 Testes: `npm test`. Checagem de tipos: `npm run typecheck`.
 
+## Versão demo (Vercel)
+
+O app tem um modo demo para publicar sem servidor nem banco hospedado (por exemplo, na Vercel):
+
+- os dados de mercado vêm de `demo/demo.db`, versionado no repositório e aberto **só para leitura**;
+- cada visitante começa com a carteira Barsi do seed e 8 operações de exemplo (preços de fechamento reais, quantidades fictícias, marcadas como "exemplo");
+- o que o visitante salva (operações, carteira, teses, perfis, alíquotas, alertas lidos) fica **num cookie do navegador dele**, comprimido; ninguém mais vê. O botão **Restaurar demo**, na faixa do topo, apaga as alterações;
+- perfis alterados pelo visitante têm os indicadores calculados na hora, com o mesmo código da ingestão;
+- correção manual de setor e marcação de provento extraordinário ficam desativadas (mudariam os dados de mercado de todos).
+
+Ligue com a variável `DEMO_MODE=1`. Localmente:
+
+```bash
+npm run demo:db                         # gera demo/demo.db a partir de data/carteira.db (não altera o original)
+DEMO_MODE=1 npm run build && DEMO_MODE=1 npm start
+```
+
+**Publicar na Vercel:** importe o repositório em vercel.com (o framework Next.js é detectado sozinho), adicione a variável de ambiente `DEMO_MODE` = `1` e faça o deploy. Não precisa de banco nem de outra variável.
+
+**Atualizar os dados da demo:** rode a ingestão na sua máquina, depois `npm run demo:db`, e faça commit de `demo/demo.db`. O deploy seguinte publica os dados novos. O script apaga da cópia tudo o que é pessoal (operações, alíquotas, alertas, perfis e carteira editados) antes de recriar o seed e os exemplos.
+
 ## Ingestão de dados
 
 | Comando | O que faz | Quando |
