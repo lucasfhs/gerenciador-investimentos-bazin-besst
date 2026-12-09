@@ -18,6 +18,15 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "Gerenciador de Investimentos · Bazin & BESST", template: "%s · Bazin & BESST" },
   description: "Ações perenes pagadoras de dividendos: preço-teto, carteira e oportunidades na B3.",
+  // Cartão de compartilhamento (LinkedIn, WhatsApp…). A imagem vem de app/opengraph-image.png e, na
+  // Vercel, o endereço absoluto usa o domínio de produção do projeto.
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Gerenciador de Investimentos · Bazin & BESST",
+    title: "Gerenciador de Investimentos · Bazin & BESST",
+    description: "Dividendos na B3: preço-teto de Bazin, carteira perene de Barsi, oportunidades, aporte do mês e simulador de renda passiva.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
