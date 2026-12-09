@@ -6,40 +6,27 @@ App web pessoal para investir em ações perenes da B3 com foco em dividendos (f
 
 ## Demonstração
 
-### Visão geral e tema escuro
-A carteira perene contra o preço-teto, ideias fora da carteira com maior score, próximos proventos e a troca de tema (claro, escuro ou sistema).
+Capturas reais do app rodando localmente, montadas a 25 fps. Como foram feitas: [preview/README.md](preview/README.md).
 
-![Visão geral e tema escuro](docs/gifs/01-visao-geral.gif)
+<p align="center">
+  <img src="./preview/gerenciador-demo.gif" alt="Visão geral do Gerenciador de Investimentos: carteira, oportunidades, ação, investimentos, aporte, simulador, calendário e configurações" width="960">
+  <br><sub>Visão geral · 60 segundos · 25 fps · Loop</sub>
+</p>
 
-### Oportunidades
-Todas as ações da B3 com proventos: busca, filtros (só BESST, abaixo do teto), o detalhamento do score ao passar o mouse, ordenação por coluna e escolha das colunas visíveis.
+<p align="center">
+  <img src="./preview/gerenciador-analise.gif" alt="Oportunidades da B3 filtradas e a página da TAEE11 com preço-teto, score e proventos" width="960" loading="lazy">
+  <br><sub>Análise de ações · 28 segundos · 25 fps · Loop</sub>
+</p>
 
-![Tela de oportunidades](docs/gifs/02-oportunidades.gif)
+<p align="center">
+  <img src="./preview/gerenciador-carteira.gif" alt="Carteira perene, registro de uma compra de TAEE11 e sugestão de aporte do mês" width="960" loading="lazy">
+  <br><sub>Carteira &amp; aporte · 34 segundos · 25 fps · Loop</sub>
+</p>
 
-### Página da ação
-Cotação, preço-teto e margem, avisos (como corte de proventos), score explicado componente a componente, fundamentos da CVM, proventos por ano, demonstrações e histórico de proventos com marcação de extraordinários.
-
-![Página da ação](docs/gifs/03-acao.gif)
-
-### Carteira perene
-Alocação-alvo por setor, peso-alvo por ação (igual ou manual), sinal em relação ao teto, tese de cada ação e o menu de ações de cada linha (mudar de setor, mover para o radar, remover).
-
-![Carteira perene](docs/gifs/04-carteira.gif)
-
-### Aporte do mês e simulador bola de neve
-O aporte sugere quantas ações comprar de cada uma, só entre as abaixo do teto, para aproximar a carteira dos pesos-alvo. O simulador projeta patrimônio e renda mensal e mostra o ano em que a meta é atingida.
-
-![Aporte e simulador](docs/gifs/05-aporte-simulador.gif)
-
-### Calendário de proventos
-Datas-com e pagamentos da carteira e do radar, mês a mês, com filtros por lista e por tipo de data.
-
-![Calendário de proventos](docs/gifs/06-calendario.gif)
-
-### Configurações
-Perfis de estratégia (yield mínimo, anos da média, extraordinários), setores perenes BESST, yield mínimo por setor e pesos do score.
-
-![Configurações](docs/gifs/07-configuracoes.gif)
+<p align="center">
+  <img src="./preview/gerenciador-planejamento.gif" alt="Simulador bola de neve, calendário de proventos e configurações de estratégia" width="960" loading="lazy">
+  <br><sub>Planejamento · 29 segundos · 25 fps · Loop</sub>
+</p>
 
 ## Requisitos
 
