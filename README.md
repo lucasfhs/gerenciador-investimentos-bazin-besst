@@ -41,21 +41,10 @@ Perfis de estratégia (yield mínimo, anos da média, extraordinários), setores
 
 ![Configurações](docs/gifs/07-configuracoes.gif)
 
-## Status das fases
-
-| Fase | Conteúdo | Status |
-|---|---|---|
-| 1. Fundação | Banco, ingestão (cotações, proventos, desdobramentos, setores), tela Oportunidades, testes das fórmulas | ✅ |
-| 2. Carteira perene | Seed da carteira/radar, pesos por setor e ação, configurações e perfis, página por ação | ✅ |
-| 3. Fundamentos e score | CVM (DFP/ITR), P/L, P/VP, ROE, payout, dívida, CAGR, consistência, score explicável, filtros avançados | ✅ |
-| 4. Investimentos e aporte | Operações, importação CSV, preço médio, proventos recebidos, renda mensal, IR configurável, sugestão de aporte | ✅ |
-| 5. Simulador, calendário e alertas | Bola de neve, calendário de data-com/pagamento, alertas de cruzamento do teto | ✅ |
-| 6. Redesign visual | Interface shadcn/ui no estilo Vercel: cabeçalho com abas, faixa de título, cartões, tabelas e controles shadcn, letras maiores, tema escuro, escolha de colunas | ✅ |
-
 ## Requisitos
 
 - Node.js 22+ e npm
-- Nenhum token: todas as fontes da fase 1 são públicas e gratuitas.
+- Nenhum token: todas as fontes são públicas e gratuitas.
 
 ## Como subir
 
@@ -177,7 +166,7 @@ O seed só cria o que não existe: rodar `npm run db:seed` de novo não apaga su
 - **Proventos extraordinários**: uma distribuição (mesma data-com) é marcada quando, sozinha, supera 1,5× o total anual típico dos anos vizinhos (mediana de até 3 anos para cada lado). Excluídos do teto por padrão; dá para corrigir manualmente (`Dividend.extraordinaryManual`).
 - **Dados faltantes** aparecem como "—" com aviso, nunca como zero. Passe o mouse sobre qualquer número para ver a fonte e a data.
 
-### Fundamentos (fase 3)
+### Fundamentos
 
 - **Lucro, EBIT, PL**: DRE e balanço consolidados da CVM (individual se a empresa não publica consolidado). Lucro e PL são os atribuídos aos controladores; se a empresa preenche essa linha com zero, usa o total.
 - **12 meses (TTM)**: último exercício + acumulado do ano no último ITR − acumulado do mesmo período do ano anterior. Saldos (PL, dívida, caixa) são os do último ITR.
@@ -188,7 +177,7 @@ O seed só cria o que não existe: rodar `npm run db:seed` de novo não apaga su
 - **Consistência**: anos com provento entre os 10 anos-calendário completos; corte = queda > 25% no total anual nos últimos 5 anos (extraordinários seguem a regra do perfil); regularidade pela mediana de pagamentos por ano.
 - **Score 0–100**: média ponderada de notas 0–100 por componente (DY médio, consistência, payout, ROE, endividamento, margem até o teto). As regras de cada nota aparecem na página da ação; os pesos ficam no perfil. Componente sem dado sai da conta e o peso é redistribuído; com menos da metade do peso disponível o score fica "—".
 
-### Investimentos (fase 4)
+### Investimentos
 
 - **Preço médio**: compras somam quantidade × preço + taxas; vendas baixam pelo preço médio (não o alteram) e geram resultado realizado. Tudo convertido para a base de ações atual.
 - **Proventos recebidos**: para cada provento, a posição ao fim da data-com (compra na data-com dá direito) × valor. Data de pagamento ausente na fonte: usa a data-com.
@@ -197,7 +186,7 @@ O seed só cria o que não existe: rodar `npm run db:seed` de novo não apaga su
 - **Yield on cost** = proventos por ação dos últimos 12 meses ÷ preço médio.
 - **Sugestão de aporte**: só ações da carteira **abaixo do teto** e com peso-alvo. Compra uma ação por vez na de maior prioridade (déficit relativo de peso × (1 + margem)), desde que a compra aproxime a posição do alvo calculado com o patrimônio após o aporte. O que não fecha uma ação vira sobra.
 
-### Simulador (fase 5)
+### Simulador
 
 Passo mensal. O DY sobre o valor de mercado fica constante (as cotações acompanham o crescimento dos dividendos), a renda é mensal (DY ÷ 12) e líquida de IR. Reinvestindo, a renda vira aporte no mesmo mês. Valores nominais.
 
